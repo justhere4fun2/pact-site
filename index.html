@@ -18,7 +18,10 @@ h1{margin:0;font-size:18px;color:var(--gold);text-shadow:1px 1px 0 #000;font-wei
 .btn:hover{filter:brightness(1.15)}
 .main{display:flex;gap:10px;flex-wrap:wrap}
 .tree{flex:1 1 640px;min-width:300px;padding:6px;position:relative}
-svg{width:100%;height:auto;display:block;background:radial-gradient(#2e271e,#211b14)}
+.view{height:78vh;min-height:420px;overflow:auto;cursor:grab;background:radial-gradient(#2e271e,#211b14);border:1px solid #1a1611}
+.view.drag{cursor:grabbing}
+svg{display:block}
+.zoom{position:absolute;right:16px;top:16px;display:flex;gap:4px;z-index:2}
 .side{flex:0 1 330px;padding:10px;min-width:260px}
 .side h2{margin:0 0 6px;font-size:14px;color:var(--gold);text-shadow:1px 1px 0 #000}
 .side label{display:block;margin:8px 0 2px;color:#ddd}
@@ -44,7 +47,7 @@ line{stroke-linecap:round}
  <button class="btn" id="share">Copy link</button>
 </header>
 <div class="main">
- <div class="panel tree"><svg id="svg" viewBox="-580 -560 1160 1070" role="img" aria-label="Demonic pact tree"></svg></div>
+ <div class="panel tree"><div class="zoom"><button class="btn" id="zin" aria-label="Zoom in">+</button><button class="btn" id="zout" aria-label="Zoom out">&minus;</button><button class="btn" id="zfit">Fit</button></div><div class="view" id="view"><svg id="svg" viewBox="-840 -800 1680 1560" role="img" aria-label="Demonic pact tree"></svg></div></div>
  <div class="panel side">
   <h2>Your setup</h2>
   <label for="wep">Unique heavy melee weapons carried: <b id="wepv">5</b></label>
@@ -58,7 +61,7 @@ line{stroke-linecap:round}
   </div>
   <h2 style="margin-top:12px">Chosen pacts (<span id="cnt">0</span>)</h2>
   <div id="sel"></div>
-  <div class="note">Hover a pact to read it, click to choose or remove it. Pacts must connect back to the centre.
+  <div class="note">Hover a pact to read it, click to choose or remove it. Drag to move around the tree; use + / &minus; (or Ctrl + scroll) to zoom. Pacts must connect back to the centre.
    Vanilla League allows 40 points and uses Jagex's text exactly. Extended League allows 132 and shows our changes in <span style="color:var(--vb)">purple</span>.<br><br>
    Both modes: Thorns and other damage reflect now give combat XP in your current melee style (staff, bow or thrown weapon: your unarmed style).</div>
  </div>
@@ -122,20 +125,22 @@ function canPick(k){
  for(const o of adj[k]||[])if(sel.has(o))return true;
  return false;
 }
-const svg=document.getElementById('svg'),NS='http://www.w3.org/2000/svg';
+const svg=document.getElementById('svg'),NS='http://www.w3.org/2000/svg',S=1.5,view=document.getElementById('view');let Z=1;
+function setZoom(z,cx,cy){const r=view.getBoundingClientRect();cx=cx??r.width/2;cy=cy??r.height/2;const fx=(view.scrollLeft+cx)/svg.clientWidth,fy=(view.scrollTop+cy)/svg.clientHeight;Z=Math.max(0.3,Math.min(2.5,z));svg.setAttribute('width',1680*Z);svg.setAttribute('height',1560*Z);view.scrollLeft=fx*svg.clientWidth-cx;view.scrollTop=fy*svg.clientHeight-cy;}
+function fit(){const r=view.getBoundingClientRect();setZoom(Math.min(r.width/1680,r.height/1560));view.scrollLeft=(svg.clientWidth-view.clientWidth)/2;view.scrollTop=(svg.clientHeight-view.clientHeight)/2;}
 const lines=[],shapes={};
 function build(){
  const drawn=new Set();
  NODES.forEach(n=>(adj[n.k]||[]).forEach(o=>{const id=[n.k,o].sort().join('|');if(drawn.has(id))return;drawn.add(id);const b=byK[o];
-  const L=document.createElementNS(NS,'line');L.setAttribute('x1',n.x);L.setAttribute('y1',n.y);L.setAttribute('x2',b.x);L.setAttribute('y2',b.y);L.setAttribute('stroke-width','4');svg.appendChild(L);lines.push([L,n.k,o]);}));
+  const L=document.createElementNS(NS,'line');L.setAttribute('x1',n.x*S);L.setAttribute('y1',n.y*S);L.setAttribute('x2',b.x*S);L.setAttribute('y2',b.y*S);L.setAttribute('stroke-width','4');svg.appendChild(L);lines.push([L,n.k,o]);}));
  NODES.forEach(n=>{
-  const r=n.s===3?30:n.s===2?22:15;
-  const g=document.createElementNS(NS,'g');g.setAttribute('class','node');g.setAttribute('transform','translate('+n.x+','+n.y+')');
+  const r=n.s===3?17:n.s===2?12:8.5;
+  const g=document.createElementNS(NS,'g');g.setAttribute('class','node');g.setAttribute('transform','translate('+(n.x*S)+','+(n.y*S)+')');
   const d=document.createElementNS(NS,'rect');d.setAttribute('x',-r);d.setAttribute('y',-r);d.setAttribute('width',2*r);d.setAttribute('height',2*r);d.setAttribute('transform','rotate(45)');d.setAttribute('rx','3');d.setAttribute('stroke-width','3');
   g.appendChild(d);
   const dot=document.createElementNS(NS,'circle');dot.setAttribute('r',r*0.32);g.appendChild(dot);
   g.addEventListener('mousemove',ev=>showTip(n,ev));g.addEventListener('mouseleave',hideTip);
-  g.addEventListener('click',()=>toggle(n.k));
+  g.addEventListener('click',()=>{if(!moved)toggle(n.k);});
   svg.appendChild(g);shapes[n.k]={d,dot};
  });
 }
@@ -170,6 +175,12 @@ document.getElementById('share').onclick=()=>{navigator.clipboard&&navigator.cli
 ['wep','kg'].forEach(id=>document.getElementById(id).addEventListener('input',e=>{document.getElementById(id+'v').textContent=e.target.value;}));
 (function load(){const h=decodeURIComponent(location.hash.slice(1));const m=h.match(/^([VE]):(.*)$/);if(m){mode=m[1];m[2].split('.').filter(Boolean).forEach(x=>{if(byK['node'+x])sel.add('node'+x);});}if(!sel.has(ROOT)){sel.clear();return;}const seen=new Set([ROOT]),st=[ROOT];while(st.length){const c=st.pop();(adj[c]||[]).forEach(o=>{if(sel.has(o)&&!seen.has(o)){seen.add(o);st.push(o);}});}sel=seen;while(sel.size>cap()){const k=[...sel].reverse().find(x=>connectedWithout(x));if(!k)break;sel.delete(k);}})();
 build();paint();
+setZoom(0.75);view.scrollLeft=(svg.clientWidth-view.clientWidth)/2;view.scrollTop=(800/1560)*svg.clientHeight-view.clientHeight/2;
+document.getElementById('zin').onclick=()=>setZoom(Z*1.25);document.getElementById('zout').onclick=()=>setZoom(Z/1.25);document.getElementById('zfit').onclick=fit;
+view.addEventListener('wheel',e=>{if(!e.ctrlKey&&!e.altKey)return;e.preventDefault();const r=view.getBoundingClientRect();setZoom(Z*(e.deltaY<0?1.15:1/1.15),e.clientX-r.left,e.clientY-r.top);},{passive:false});
+let dragging=null,moved=false;view.addEventListener('mousedown',e=>{dragging={x:e.clientX,y:e.clientY,l:view.scrollLeft,t:view.scrollTop};moved=false;view.classList.add('drag');});
+window.addEventListener('mousemove',e=>{if(!dragging)return;const dx=e.clientX-dragging.x,dy=e.clientY-dragging.y;if(Math.abs(dx)+Math.abs(dy)>4)moved=true;view.scrollLeft=dragging.l-dx;view.scrollTop=dragging.t-dy;});
+window.addEventListener('mouseup',()=>{dragging=null;view.classList.remove('drag');});
 </script>
 </body>
 </html>
