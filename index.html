@@ -104,6 +104,9 @@ const EXT={
  node28:{replace:t=>t.replace("This bonus is halved when you take damage that you didn't or couldn't pray against.",V('This bonus resets after [6 seconds] (10 ticks) without attacking or being hit.')),add:()=>['While a bow is equipped, a hit of yours that rolls below [30%] of your maximum hit is raised to [30%] of it. [Ranged echoes] do not.']},
  node32:{replace:()=>V('While a thrown weapon is equipped, your thrown attacks [never miss] and deal at least [1] damage. [Ranged echoes] can still miss.')},
  node34:{add:()=>['Thrown weapons attack at [50%] of their attack rate, after your combat style: 2 ticks become 1, 3 become 2, 4 become 2, 5 become 2, 6 become 3 and 7 become 3.']},
+ node14:{add:()=>['Your chance to trigger [Ranged echoes] is increased by [1%] for each active prayer.']},
+ node38:{add:()=>['Each [Ranged echo] hit heals you for [10%] of its damage, rounded up, as Demonic Pact healing.']},
+ node39:{add:()=>['Whenever you [Regenerate] ammo, each piece has a [10%] chance to restore [1] prayer point.']},
  node162:{add:()=>['Killing a monster with [10+] hitpoints with a melee hit restores prayer points equal to [25%] of your worn prayer bonus, rounded up. [Blindbag] kills count, Thorns kills do not.']}
 };
 const byK={};NODES.forEach(n=>byK[n.k]=n);
